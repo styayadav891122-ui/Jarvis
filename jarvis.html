@@ -1,0 +1,237 @@
+
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rao – Personal AI Assistant</title>
+<style>
+:root{--bg:#05060f;--panel:#0d1020;--line:#262b52;--text:#e8ecff;--dim:#8d96c4;--cyan:#22d3ff;--violet:#8b5cf6;--green:#2de38a}
+*{box-sizing:border-box;margin:0}
+html,body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{min-height:100vh;padding:14px;max-width:560px;margin:0 auto;display:grid;gap:12px;
+background:radial-gradient(600px 400px at 50% 20%,#14194a55,transparent)}
+header{display:flex;align-items:center;justify-content:space-between}
+h1{font-size:1.5rem;font-weight:700;letter-spacing:.2px}
+header small{color:var(--dim);font-size:.8rem}
+.pill{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-size:.78rem;color:var(--dim)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+.dot.off{background:#f55;box-shadow:0 0 8px #f55}
+.panel{background:linear-gradient(160deg,#101430,var(--panel));border:1px solid var(--line);border-radius:18px;padding:14px}
+.hello{font-size:1.25rem;font-weight:600}
+.hello b{background:linear-gradient(90deg,var(--cyan),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hello p{font-size:.95rem;font-weight:400;color:var(--dim);margin-top:2px}
+.stage{display:grid;place-items:center;padding:6px 0}
+.orb{position:relative;width:min(78vw,300px);aspect-ratio:1;border-radius:50%;border:3px solid var(--cyan);
+box-shadow:0 0 28px #22d3ff88,0 0 70px #8b5cf655,inset 0 0 40px #8b5cf655;
+background:radial-gradient(circle,#0a0d2a 55%,#120a3a);display:grid;place-items:center;cursor:pointer;
+border-image:none;transition:box-shadow .3s}
+.orb::before{content:"";position:absolute;inset:-14px;border-radius:50%;border:1px solid #8b5cf6aa}
+.orb.listening{animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 44px #22d3ffcc,0 0 100px #8b5cf6aa,inset 0 0 50px #8b5cf688}}
+canvas{width:86%;height:40%}
+.state{text-align:center;margin-top:6px}
+.state strong{display:block;font-size:1.15rem}
+.state span{color:var(--dim);font-size:.85rem}
+.log{max-height:170px;overflow:auto;display:grid;gap:8px;font-size:.92rem}
+.log div{padding:8px 11px;border-radius:12px;line-height:1.4;max-width:92%}
+.u{justify-self:end;background:#1c2150;border:1px solid var(--line)}
+.a{background:#0b2a3a;border:1px solid #1d5870}
+.log:empty::before{content:"Mic dabao ya neeche type karo.";color:var(--dim)}
+.row{display:flex;gap:8px}
+input,select{flex:1;min-width:0;background:#0a0d22;border:1px solid var(--line);border-radius:12px;color:var(--text);padding:11px 12px;font-size:.95rem}
+button{background:#141838;border:1px solid var(--line);color:var(--text);border-radius:12px;padding:10px 14px;font-size:.9rem;cursor:pointer}
+button:hover,button:focus-visible{border-color:var(--cyan);outline:none}
+button.main{background:linear-gradient(90deg,#0ea5e9,#7c3aed);border:0;font-weight:600}
+.ctrl{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.ctrl button{padding:12px 4px}
+.stat{display:grid;gap:12px}
+.stat div>p{display:flex;justify-content:space-between;font-size:.9rem;margin-bottom:5px}
+.bar{height:5px;border-radius:5px;background:#1a1f45;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--violet));transition:width .6s}
+h2{font-size:.95rem;margin-bottom:10px;color:var(--dim);font-weight:600}
+.info{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.info b{font-size:1.2rem;display:block}.info span{color:var(--dim);font-size:.82rem}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:18px;padding:18px;width:min(92vw,420px)}
+dialog::backdrop{background:#000b}
+dialog label{display:block;font-size:.82rem;color:var(--dim);margin:12px 0 5px}
+dialog p.note{font-size:.78rem;color:var(--dim);margin-top:12px;line-height:1.4}
+@media (prefers-reduced-motion:reduce){.orb.listening{animation:none}}
+</style>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#05060f"></head>
+<body>
+<header>
+  <div><h1>Rao</h1><small>Personal AI Assistant</small></div>
+  <div class="pill"><span class="dot" id="net"></span><span id="clock">--:--</span></div>
+</header>
+
+<section class="panel hello"><b>Hello Rao!</b><p>How can I help you today?</p></section>
+
+<section class="panel stage">
+  <div class="orb" id="orb" role="button" tabindex="0" aria-label="Start listening"><canvas id="wave" width="480" height="200"></canvas></div>
+  <div class="state"><strong id="stateTitle">Tap to speak</strong><span id="stateSub">Orb dabao aur bolo</span></div>
+</section>
+
+<section class="panel"><h2>Conversation</h2><div class="log" id="log" aria-live="polite"></div>
+  <div class="row" style="margin-top:10px"><input id="txt" placeholder="Ya yahan type karo" autocomplete="off"><button class="main" id="send">Send</button></div>
+</section>
+
+<section class="panel"><h2>Voice control</h2>
+  <div class="ctrl"><button id="bMic">Listen</button><button id="bPause">Mute voice</button><button id="bStop">Stop</button><button id="bSet">Settings</button></div>
+</section>
+
+<section class="panel"><h2>System status</h2>
+  <div class="stat">
+    <div><p><span>Battery</span><span id="vBat">–</span></p><div class="bar"><i id="pBat"></i></div></div>
+    <div><p><span>Device memory</span><span id="vMem">–</span></p><div class="bar"><i id="pMem"></i></div></div>
+    <div><p><span>CPU cores</span><span id="vCpu">–</span></p><div class="bar"><i id="pCpu"></i></div></div>
+    <div><p><span>Network</span><span id="vNet">–</span></p><div class="bar"><i id="pNet"></i></div></div>
+  </div>
+</section>
+
+<section class="panel"><h2>Quick info</h2>
+  <div class="info"><div><b id="qTime">–</b><span id="qDate">–</span></div><div><b id="qModel">Groq</b><span id="qStatus">Add your key in Settings</span></div></div>
+</section>
+
+<dialog id="dlg">
+  <h2 style="color:var(--text);font-size:1.1rem">Settings</h2>
+  <label for="kGroq">Groq API key (required)</label><input id="kGroq" type="password" placeholder="gsk_..." autocomplete="off">
+  <label for="kEl">ElevenLabs API key (optional, better voice)</label><input id="kEl" type="password" placeholder="sk_..." autocomplete="off">
+  <label for="kVoice">ElevenLabs voice ID (optional)</label><input id="kVoice" placeholder="Voice ID" autocomplete="off">
+  <label for="kLang">Bolne ki bhasha</label>
+  <select id="kLang"><option value="hi-IN">Hindi / Hinglish</option><option value="en-IN">English (India)</option></select>
+  <p class="note">Keys sirf is phone ke browser mein save hoti hain. Kisi ko share mat karo.</p>
+  <div class="row" style="margin-top:14px"><button id="dCancel">Cancel</button><button class="main" id="dSave">Save</button></div>
+</dialog>
+
+<script>
+const $=id=>document.getElementById(id);
+const store={get:k=>{try{return localStorage.getItem(k)||""}catch(e){return ""}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+let history=[],state="idle",muted=false,rec=null,audioEl=null,abort=null;
+const SYSTEM=`Tumhara naam Jarvis hai. Tum Rao ke personal AI assistant ho. Hinglish, Hindi ya English mein user ki bhasha mein jawab do. Jawab chhote rakho (1-3 vaakya) kyunki bola jayega. Markdown ya emoji mat use karo. Agar user alarm, timer, mausam (weather) ya koi app kholne ko kahe, to SIRF ek JSON do, aur kuch bhi nahi. Alarm: {"a":"alarm","h":7,"m":30} (h 24-ghante format mein). Timer: {"a":"timer","s":300} (s seconds mein). Mausam: {"a":"weather","city":"Delhi"} (city na bataye to ""). App ya website: {"a":"open","app":"youtube","q":"search text"}, app inme se ho sakta hai: youtube, whatsapp, instagram, maps, camera, settings, google. Baaki sab sawalon ka normal chhota jawab do.`;
+
+/* ---------- status & clock ---------- */
+function tick(){const d=new Date();
+  $("clock").textContent=d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+  $("qTime").textContent=d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+  $("qDate").textContent=d.toLocaleDateString([], {weekday:"short",day:"numeric",month:"short",year:"numeric"});}
+setInterval(tick,1000);tick();
+function bar(id,pct){$(id).style.width=Math.max(0,Math.min(100,pct))+"%"}
+function net(){const on=navigator.onLine;$("net").className="dot"+(on?"":" off");
+  const c=navigator.connection;$("vNet").textContent=on?(c&&c.effectiveType?c.effectiveType.toUpperCase():"Online"):"Offline";bar("pNet",on?100:0)}
+addEventListener("online",net);addEventListener("offline",net);net();
+$("vCpu").textContent=(navigator.hardwareConcurrency||"–")+" cores";bar("pCpu",((navigator.hardwareConcurrency||0)/12)*100);
+if(navigator.deviceMemory){$("vMem").textContent="~"+navigator.deviceMemory+" GB";bar("pMem",navigator.deviceMemory/8*100)}else{$("vMem").textContent="n/a"}
+if(navigator.getBattery)navigator.getBattery().then(b=>{const u=()=>{$("vBat").textContent=Math.round(b.level*100)+"%"+(b.charging?" ⚡":"");bar("pBat",b.level*100)};u();b.onlevelchange=b.onchargingchange=u});else $("vBat").textContent="n/a";
+
+/* ---------- waveform ---------- */
+const cv=$("wave"),cx=cv.getContext("2d");let t=0;
+function draw(){t+=.08;const W=cv.width,H=cv.height,n=41,g=cx.createLinearGradient(0,0,W,0);
+  g.addColorStop(0,"#22d3ff");g.addColorStop(1,"#8b5cf6");cx.clearRect(0,0,W,H);cx.fillStyle=g;
+  const amp={idle:.08,listening:.7,thinking:.3,speaking:.9}[state];
+  for(let i=0;i<n;i++){const x=(i+.5)*W/n,env=1-Math.abs(i-n/2)/(n/2)*.8;
+    const h=Math.max(5,H*amp*env*(.35+.65*Math.abs(Math.sin(t*(state==="thinking"?1.2:2.4)+i*.7)*Math.cos(t*.6+i*.3))));
+    cx.beginPath();cx.roundRect(x-3,H/2-h/2,6,h,3);cx.fill()}
+  requestAnimationFrame(draw)}
+draw();
+
+function setState(s,title,sub){state=s;$("orb").classList.toggle("listening",s==="listening");
+  $("stateTitle").textContent=title;$("stateSub").textContent=sub||""}
+const idle=()=>setState("idle","Tap to speak","Orb dabao aur bolo");
+
+function addMsg(role,text){const d=document.createElement("div");d.className=role;d.textContent=text;$("log").appendChild(d);$("log").scrollTop=1e9}
+
+/* ---------- Groq ---------- */
+async function ask(text){
+  const key=store.get("groq");if(!key){openSet();return}
+  addMsg("u",text);history.push({role:"user",content:text});history=history.slice(-12);
+  setState("thinking","Thinking…","Groq se jawab aa raha hai");abort=new AbortController();
+  try{
+    const r=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",signal:abort.signal,
+      headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},
+      body:JSON.stringify({model:"openai/gpt-oss-20b",temperature:.6,max_tokens:1000,reasoning_effort:"low",messages:[{role:"system",content:SYSTEM},...history]})});
+    const j=await r.json();if(!r.ok)throw new Error(j.error&&j.error.message||("Error "+r.status));
+    const a=j.choices[0].message.content.trim();history.push({role:"assistant",content:a});$("qStatus").textContent="Connected";handle(a)
+  }catch(e){if(e.name==="AbortError")return;addMsg("a","Error: "+e.message+(e.message.includes("fetch")?" (internet ya key check karo)":""));$("qStatus").textContent="Error";idle()}
+}
+
+/* ---------- Voice out ---------- */
+async function speak(text){
+  if(muted){idle();return}
+  setState("speaking","Speaking…","Rao bol raha hai");
+  const el=store.get("el"),vid=store.get("voice");
+  if(el&&vid){try{
+    const r=await fetch("https://api.elevenlabs.io/v1/text-to-speech/"+encodeURIComponent(vid),{method:"POST",
+      headers:{"xi-api-key":el,"Content-Type":"application/json"},body:JSON.stringify({text,model_id:"eleven_multilingual_v2"})});
+    if(!r.ok)throw 0;const url=URL.createObjectURL(await r.blob());audioEl=new Audio(url);audioEl.onended=idle;await audioEl.play();return}catch(e){}}
+  if(!window.speechSynthesis){idle();return}
+  const u=new SpeechSynthesisUtterance(text);u.lang=store.get("lang")||"hi-IN";u.onend=u.onerror=idle;speechSynthesis.cancel();speechSynthesis.speak(u)
+}
+
+/* ---------- Voice in ---------- */
+function listen(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){setState("idle","Mic not supported","Chrome use karo ya type karo");return}
+  stopAll(true);rec=new SR();rec.lang=store.get("lang")||"hi-IN";rec.interimResults=true;
+  let final="";setState("listening","Listening…","Speak now");
+  rec.onresult=e=>{let s="";for(const r of e.results){s+=r[0].transcript;if(r.isFinal)final=s}$("stateSub").textContent=s||"Speak now"};
+  rec.onerror=e=>{setState("idle","Mic error: "+e.error,e.error==="not-allowed"?"Browser mein mic permission do (localhost ya https chahiye)":"Dobara try karo")};
+  rec.onend=()=>{if(state==="listening"){final?ask(final):idle()}};
+  rec.start()}
+function stopAll(keepState){if(rec){try{rec.abort()}catch(e){}rec=null}if(abort)abort.abort();if(audioEl){audioEl.pause();audioEl=null}
+  if(window.speechSynthesis)speechSynthesis.cancel();if(!keepState)idle()}
+
+/* ---------- Actions ---------- */
+const APPS={youtube:"com.google.android.youtube",whatsapp:"com.whatsapp",instagram:"com.instagram.android",maps:"com.google.android.apps.maps"};
+const launch=p=>"intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package="+p+";end";
+const WX={0:"saaf aasmaan",1:"zyada tar saaf",2:"thode baadal",3:"badal chhaye",45:"kohra",48:"kohra",51:"halki boondabandi",53:"boondabandi",55:"tez boondabandi",61:"halki baarish",63:"baarish",65:"tez baarish",71:"barfbaari",80:"baarish ki phuhar",95:"aandhi-toofan"};
+function act(link,label){const b=document.createElement("button");b.className="main";b.textContent=label;b.style.margin="6px 0";b.onclick=()=>{location.href=link};$("log").appendChild(b);$("log").scrollTop=1e9}
+async function weather(city){
+  let lat,lon,name=city;
+  if(city){const g=await (await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&name="+encodeURIComponent(city))).json();
+    if(!g.results||!g.results.length)return "Mujhe "+city+" shehar nahi mila.";
+    lat=g.results[0].latitude;lon=g.results[0].longitude;name=g.results[0].name}
+  else{const p=await new Promise((res,rej)=>navigator.geolocation.getCurrentPosition(res,rej,{timeout:8000}));lat=p.coords.latitude;lon=p.coords.longitude;name="Yahan"}
+  const w=(await (await fetch("https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon+"&current=temperature_2m,weather_code,wind_speed_10m")).json()).current;
+  return name+" mein abhi "+Math.round(w.temperature_2m)+" degree hai, "+(WX[w.weather_code]||"mausam mila-jula")+", hawa "+Math.round(w.wind_speed_10m)+" kilometer per ghanta.";
+}
+async function handle(a){
+  let o=null;const m=a.match(/\{[\s\S]*\}/);if(m){try{o=JSON.parse(m[0])}catch(e){}}
+  if(!o||!o.a){addMsg("a",a);speak(a);return}
+  let link="",label="",msg="";
+  try{
+    if(o.a==="weather"){msg=await weather(String(o.city||"").trim())}
+    else if(o.a==="alarm"){const h=+o.h,mi=+o.m||0,t=h+":"+String(mi).padStart(2,"0");
+      link="intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR="+h+";i.android.intent.extra.alarm.MINUTES="+mi+";S.android.intent.extra.alarm.MESSAGE=Jarvis;B.android.intent.extra.alarm.SKIP_UI=true;end";
+      label="Alarm lagao "+t;msg=t+" ka alarm lagane ke liye neeche button dabao."}
+    else if(o.a==="timer"){const s=Math.max(1,+o.s||60);
+      link="intent:#Intent;action=android.intent.action.SET_TIMER;i.android.intent.extra.alarm.LENGTH="+s+";S.android.intent.extra.alarm.MESSAGE=Jarvis;B.android.intent.extra.alarm.SKIP_UI=true;end";
+      label="Timer lagao";msg=(s>=120?Math.round(s/60)+" minute":s+" second")+" ka timer lagane ke liye neeche button dabao."}
+    else if(o.a==="open"){const app=String(o.app||"").toLowerCase(),q=String(o.q||"").trim();
+      if(app==="youtube"&&q){link="https://www.youtube.com/results?search_query="+encodeURIComponent(q);label="YouTube pe khojo"}
+      else if(app==="maps"&&q){link="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(q);label="Maps kholo"}
+      else if(app==="google"||app==="web"){link="https://www.google.com/search?q="+encodeURIComponent(q);label="Google kholo"}
+      else if(app==="camera"){link="intent:#Intent;action=android.media.action.STILL_IMAGE_CAMERA;end";label="Camera kholo"}
+      else if(app==="settings"){link="intent:#Intent;action=android.settings.SETTINGS;end";label="Settings kholo"}
+      else if(APPS[app]){link=launch(APPS[app]);label=app+" kholo"}
+      msg=link?"Theek hai, neeche button dabao.":"Is app ko main abhi nahi khol sakta."}
+    else msg=a;
+  }catch(e){msg="Ye kaam nahi ho paya: "+e.message}
+  addMsg("a",msg);if(link)act(link,label);speak(msg)
+}
+
+/* ---------- UI wiring ---------- */
+const toggle=()=>state==="listening"?(rec&&rec.stop()):listen();
+$("orb").onclick=toggle;$("orb").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();toggle()}};
+$("bMic").onclick=toggle;$("bStop").onclick=()=>stopAll();
+$("bPause").onclick=()=>{muted=!muted;$("bPause").textContent=muted?"Unmute voice":"Mute voice";if(muted&&window.speechSynthesis)speechSynthesis.cancel()};
+const go=()=>{const v=$("txt").value.trim();if(v){$("txt").value="";ask(v)}};
+$("send").onclick=go;$("txt").onkeydown=e=>{if(e.key==="Enter")go()};
+const dlg=$("dlg");
+function openSet(){$("kGroq").value=store.get("groq");$("kEl").value=store.get("el");$("kVoice").value=store.get("voice");$("kLang").value=store.get("lang")||"hi-IN";dlg.showModal()}
+$("bSet").onclick=openSet;$("dCancel").onclick=()=>dlg.close();
+$("dSave").onclick=()=>{store.set("groq",$("kGroq").value.trim());store.set("el",$("kEl").value.trim());store.set("voice",$("kVoice").value.trim());store.set("lang",$("kLang").value);dlg.close();$("qStatus").textContent=store.get("groq")?"Key saved":"Add your key in Settings"};
+if(store.get("groq"))$("qStatus").textContent="Key saved";else setTimeout(openSet,400);
+</script>
+<script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")</script></body>
+</html>
